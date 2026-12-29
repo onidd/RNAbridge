@@ -959,28 +959,19 @@ class GeometryCalculator:
             return None
 
     @staticmethod
-    def calculate_bend_angle(v1: list, v2: list) -> float:
-        """Calculates the angle in degrees between two 3D vectors."""
-        if not v1 or not v2:
+    def calculate_bend_angle(v1: list, v2: list) -> Optional[float]:
+        """Calculates the angle in degrees between two normalized 3D vectors."""
+        if not v1 or not v2 or len(v1) != len(v2):
             return None
-
-        dot = max(-1.0, min(1.0, sum(a * b for a, b in zip(v1, v2))))
+    
+        norm1 = math.sqrt(sum(x * x for x in v1))
+        norm2 = math.sqrt(sum(x * x for x in v2))
+        if norm1 == 0 or norm2 == 0:
+            return None
+    
+        dot = sum(a * b for a, b in zip(v1, v2)) / (norm1 * norm2)
+        dot = max(-1.0, min(1.0, dot))
         return round(math.degrees(math.acos(dot)), 2)
-
-    #@staticmethod
-    #def calculate_bend_angle(v1: list, v2: list) -> Optional[float]:
-    #    """Calculates the angle in degrees between two normalized 3D vectors."""
-    #    if not v1 or not v2 or len(v1) != len(v2):
-    #        return None
-    #
-    #    norm1 = math.sqrt(sum(x * x for x in v1))
-    #    norm2 = math.sqrt(sum(x * x for x in v2))
-    #    if norm1 == 0 or norm2 == 0:
-    #        return None
-    #
-    #    dot = sum(a * b for a, b in zip(v1, v2)) / (norm1 * norm2)
-    #    dot = max(-1.0, min(1.0, dot))
-    #    return round(math.degrees(math.acos(dot)), 2)
 
     @staticmethod
     def validate_junction_compactness(loop_strands: List[Dict], mapping: Dict) -> bool:

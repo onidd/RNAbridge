@@ -470,6 +470,7 @@ def main():
             }
         )
         h_counter += 1
+    
 
     # 4. Junctions and Extensions
     junctions_output = []
@@ -477,7 +478,6 @@ def main():
         junctions_output.append(
             {
                 "j_id": len(junctions_output) + 1,
-                "total_nt": Utils.get_helix_unique_nt([m]),
                 "location": m["location"]["strands"],
                 "context": m["location"]["context"],
                 "modules": m["modules"],
@@ -495,35 +495,58 @@ def main():
                 if "stem" in k
             )
         ]
-        unique_nts = set()
 
-        def add_to_set(s_dict):
-            if not s_dict:
+        unique_nt = set()
+
+        def add_stem_strand_nt(strand):
+            if not isinstance(strand, dict):
                 return
-            f, l = (
-                s_dict.get("first", {}).get("serial"),
-                s_dict.get("last", {}).get("serial"),
+
+            first = Utils.to_int(strand.get("first"))
+            last = Utils.to_int(strand.get("last"))
+            if first is None or last is None:
+                return
+
+            unique_nt.update(range(min(first, last), max(first, last) + 1))
+
+        def add_path_nt(value):
+            if isinstance(value, (list, tuple)):
+                for item in value:
+                    add_path_nt(item)
+                return
+
+            serial = Utils.to_int(value)
+            if serial is not None:
+                unique_nt.add(serial)
+
+        stacking = junc.get("modules", {}).get("stacking", {})
+        coaxial_pairs = stacking.get("coaxial_pairs", [])
+        stacking_paths = stacking.get("stacking_paths", {})
+
+        for pair in coaxial_pairs:
+            if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+                continue
+
+            stem1_name, stem2_name = pair
+            stem1 = junc["context"].get(stem1_name)
+            stem2 = junc["context"].get(stem2_name)
+
+            if not isinstance(stem1, dict) or not isinstance(stem2, dict):
+                continue
+
+            for stem in (stem1, stem2):
+                add_stem_strand_nt(stem.get("strand5p"))
+                add_stem_strand_nt(stem.get("strand3p"))
+
+            path_key = f"{stem1_name}_{stem2_name}"
+            reverse_path_key = f"{stem2_name}_{stem1_name}"
+            paths = stacking_paths.get(
+                path_key,
+                stacking_paths.get(reverse_path_key, []),
             )
-            if f is not None and l is not None:
-                unique_nts.update(range(min(int(f), int(l)), max(int(f), int(l)) + 1))
+            add_path_nt(paths)
 
-        for s in junc["location"]:
-            add_to_set(s)
-        for st in junc["context"].values():
-            if isinstance(st, dict):
-                add_to_set(st.get("strand5p"))
-                add_to_set(st.get("strand3p"))
-        for eh in junc["extended_helices"]:
-            for k in ["upstream", "downstream"]:
-                add_to_set(eh["strands"][k].get("strand5p"))
-                add_to_set(eh["strands"][k].get("strand3p"))
-            for comp in eh["components"]:
-                for loc in comp["location"]:
-                    add_to_set(loc)
-                add_to_set(comp["internal_stem"].get("strand5p"))
-                add_to_set(comp["internal_stem"].get("strand3p"))
-        junc["total_nt"] = len(unique_nts)
-
+        junc["total_nt"] = len(unique_nt)
     abs_output = os.path.abspath(output_file)
     out_dir = os.path.dirname(abs_output)
 
